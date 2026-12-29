@@ -104,7 +104,12 @@ export default function AuthPageView({ mode }: { mode: "login" | "signup" }) {
   // Keep signed-in users signed in and redirect straight to their workspace
   useEffect(() => {
     if (!authLoading && authenticated) {
-      router.replace(activeRole === "faculty" ? "/app/faculty" : "/app/dashboard");
+      const targetUrl = activeRole === "faculty" ? "/app/faculty" : "/app/dashboard";
+      if (typeof window !== "undefined") {
+        window.location.replace(targetUrl);
+      } else {
+        router.replace(targetUrl);
+      }
     }
   }, [authLoading, authenticated, activeRole, router]);
 
@@ -156,8 +161,12 @@ export default function AuthPageView({ mode }: { mode: "login" | "signup" }) {
         window.dispatchEvent(new Event("tuto:auth-changed"));
       }
       const targetRole = syncedUser?.role || res?.user?.role || portal;
-      router.replace(targetRole === "faculty" ? "/app/faculty" : "/app/dashboard");
-      router.refresh();
+      const targetUrl = targetRole === "faculty" ? "/app/faculty" : "/app/dashboard";
+      if (typeof window !== "undefined") {
+        window.location.assign(targetUrl);
+      } else {
+        router.replace(targetUrl);
+      }
     } catch (err: any) {
       setStatus("error");
       setMessage(err.message || "Authentication failed.");

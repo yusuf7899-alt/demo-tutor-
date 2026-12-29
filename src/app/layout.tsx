@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Oswald, Syne, Schibsted_Grotesk, Newsreader, IBM_Plex_Mono } from "next/font/google";
 import "katex/dist/katex.min.css";
 import "@/styles/tokens.css";
 import "./globals.css";
@@ -10,41 +9,6 @@ import Header from "@/components/Layout/Header";
 import Footer from "@/components/Footer";
 import ScrollProgress from "@/components/ui/ScrollProgress";
 import { RoleProvider } from "@/context/RoleContext";
-
-const oswald = Oswald({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  display: "swap",
-  variable: "--font-display-loaded",
-});
-
-const syne = Syne({
-  subsets: ["latin"],
-  weight: ["700", "800"],
-  display: "swap",
-  variable: "--font-syne-loaded",
-});
-
-const schibstedGrotesk = Schibsted_Grotesk({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-  variable: "--font-body-loaded",
-});
-
-const newsreader = Newsreader({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-  variable: "--font-editorial-loaded",
-});
-
-const ibmPlexMono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  display: "swap",
-  variable: "--font-mono-loaded",
-});
 
 export const metadata: Metadata = {
   title: "TUTO — Learning gets easier when confusion is visible",
@@ -62,11 +26,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      suppressHydrationWarning
-      className={`${oswald.variable} ${syne.variable} ${schibstedGrotesk.variable} ${newsreader.variable} ${ibmPlexMono.variable}`}
-    >
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Oswald:wght@500;600;700&family=Schibsted+Grotesk:wght@400..700&family=Syne:wght@700;800&display=swap"
+          rel="stylesheet"
+        />
+      </head>
       <body
         className="min-h-screen bg-[var(--paper)] text-[var(--ink-2)] antialiased flex flex-col"
         suppressHydrationWarning

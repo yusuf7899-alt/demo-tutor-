@@ -1,0 +1,7 @@
+node_modules
+.next
+.git
+skills
+test-results
+e2e
+benchmarks

@@ -89,7 +89,8 @@ export async function POST(req: NextRequest) {
   const requestedMarks = body?.marks === 'auto' || !body?.marks ? undefined : Number(body.marks);
   const { targetMarks } = inferMarksFromQuestion(question, requestedMarks as any);
   const detected = detectSubjectFromQuestion(question);
-  const subject_code = (typeof body?.subject_code === 'string' && body.subject_code.trim()) || detected?.subject_code || 'BCS503';
+  const explicitSubjectCode = typeof body?.subject_code === 'string' && body.subject_code.trim() ? body.subject_code.trim() : undefined;
+  const subject_code = explicitSubjectCode || detected?.subject_code || 'BCS503';
   const branch = (body?.branch === 'CSE-AIML' ? 'CSE-AIML' : 'CSE') as 'CSE' | 'CSE-AIML';
   const semester = Number(body?.semester) || 5;
 
@@ -153,7 +154,7 @@ export async function POST(req: NextRequest) {
             pdfDocumentIds,
             question,
             6,
-            mode === 'vtu' ? subject_code : undefined
+            mode === 'vtu' ? explicitSubjectCode : undefined
           );
           userPdfChunks = pdfRes.chunks;
 
@@ -361,7 +362,7 @@ Ensure marks[] sums EXACTLY to ${targetMarks} and end with "Total = ${targetMark
                   systemInstruction: systemPromptToUse,
                   responseMimeType: 'application/json',
                   temperature: 0.2,
-                  maxOutputTokens: targetMarks >= 8 ? 3400 : 2400,
+                  maxOutputTokens: targetMarks >= 8 ? 4096 : 3200,
                 },
               });
               for await (const chunk of streamRes) {
