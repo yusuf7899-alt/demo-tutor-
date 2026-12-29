@@ -10,6 +10,9 @@ import type { RetrievedChunk, RAGContext, VTUBranch } from '../types/rag';
 const RETRIEVAL_CANDIDATES_COUNT = 8; // retrieve top 8 candidate chunks
 const MAX_PROMPT_CHUNKS = 5;          // prune to top 4-5 best chunks for prompt context
 const MIN_SIMILARITY = 0.50;          // balanced threshold for 768-dim gemini-embedding-2
+const RAG_CACHE_TTL_MS = 10 * 60 * 1000;
+const RAG_CACHE_MAX = 150;
+const ragContextCache = new Map<string, { ts: number; ctx: RAGContext }>();
 
 export interface RetrievalOptions {
   branch: VTUBranch;
@@ -164,12 +167,35 @@ export async function retrieveContext(
     return null;
   }
 
+  // Fast in-memory RAG context cache (eliminates repeat embed + pgvector latency)
+  const ragCacheKey = `${subject_code}:${scheme}:${targetModuleNumber ?? 'all'}:${userId ?? 'anon'}:${question.trim().toLowerCase()}`;
+  const cachedEntry = ragContextCache.get(ragCacheKey);
+  if (cachedEntry && Date.now() - cachedEntry.ts < RAG_CACHE_TTL_MS) {
+    return cachedEntry.ctx;
+  }
+
   const admin = createAdminClient();
   let allRetrieved: RetrievedChunk[] = [];
+  let queryEmbedding: number[] | null = null;
 
-  // 1. Embed the question and run pgvector semantic search
+  // 1. Run query embedding & user PDF document lookup in parallel
+  const userDocsPromise = userId
+    ? Promise.resolve(
+        admin
+          .from('documents')
+          .select('id, original_name, subjects!inner(code)')
+          .eq('uploaded_by', userId)
+          .eq('scheme', 'user_pdf')
+          .eq('status', 'done')
+          .eq('subjects.code', subject_code)
+      )
+        .then((res) => res.data || [])
+        .catch(() => [] as any[])
+    : Promise.resolve([] as any[]);
+
   try {
-    const queryEmbedding = await embedQuery(question);
+    const [emb] = await Promise.all([embedQuery(question), userDocsPromise]);
+    queryEmbedding = emb;
     const { data, error } = await admin.rpc('match_chunks', {
       p_query_embedding: queryEmbedding,
       p_subject_code: subject_code,
@@ -253,13 +279,7 @@ export async function retrieveContext(
   // 3. Also include authenticated user's own uploaded PDFs strictly for THIS subject_code
   if (userId) {
     try {
-      const { data: userDocs } = await admin
-        .from('documents')
-        .select('id, original_name, subjects!inner(code)')
-        .eq('uploaded_by', userId)
-        .eq('scheme', 'user_pdf')
-        .eq('status', 'done')
-        .eq('subjects.code', subject_code);
+      const userDocs = await userDocsPromise;
 
       if (userDocs && userDocs.length > 0) {
         const userDocIds = userDocs.map((d: any) => d.id);
@@ -272,12 +292,7 @@ export async function retrieveContext(
           .limit(150);
 
         if (userRows && userRows.length > 0) {
-          let qEmb: number[] | null = null;
-          try {
-            qEmb = await embedQuery(question);
-          } catch {
-            qEmb = null;
-          }
+          const qEmb = queryEmbedding;
           for (const r of userRows) {
             const lower = String(r.content || '').toLowerCase();
             const hits = keywords.filter((k) => lower.includes(k)).length;
@@ -333,12 +348,22 @@ export async function retrieveContext(
     if (deduped.length >= MAX_PROMPT_CHUNKS) break;
   }
 
-  return {
+  const result: RAGContext = {
     chunks: deduped,
     subject_code,
     branch,
     retrieved_at: new Date().toISOString(),
   };
+
+  if (deduped.length > 0) {
+    if (ragContextCache.size >= RAG_CACHE_MAX) {
+      const firstKey = ragContextCache.keys().next().value;
+      if (firstKey) ragContextCache.delete(firstKey);
+    }
+    ragContextCache.set(ragCacheKey, { ts: Date.now(), ctx: result });
+  }
+
+  return result;
 }
 
 /**

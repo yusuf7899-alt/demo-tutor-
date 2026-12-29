@@ -8,6 +8,7 @@ import GridBackground from "@/components/ui/GridBackground";
 import RevealText from "@/components/ui/RevealText";
 import Reveal from "@/components/ui/Reveal";
 import { ArrowRight } from "@/components/Icons";
+import DashboardLogoReveal from "@/components/Dashboard/DashboardLogoReveal";
 import { studentFeatures, facultyFeatures } from "@/data/features";
 
 function Index({ items }: { items: { id: string; title: string; text: string }[] }) {
@@ -51,6 +52,7 @@ function SectionHead({
 export default function Home() {
   return (
     <div className="bg-[var(--paper)] text-[var(--ink)]">
+      <DashboardLogoReveal />
       {/* Editorial Hero with Interactive Canvas Grid */}
       <section className="hero-editorial has-grid">
         <GridBackground />

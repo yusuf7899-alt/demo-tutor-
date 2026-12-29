@@ -94,6 +94,32 @@ export async function POST(req: NextRequest) {
   const branch = (body?.branch === 'CSE-AIML' ? 'CSE-AIML' : 'CSE') as 'CSE' | 'CSE-AIML';
   const semester = Number(body?.semester) || 5;
 
+  // Fast path: return cached non-PDF answers BEFORE making a Supabase Auth round-trip
+  if (!pdfOnly) {
+    const fastKey = buildAnswerCacheKey({
+      question,
+      mode,
+      marks: targetMarks,
+      subject_code: mode === 'vtu' ? subject_code : 'GENERAL',
+    });
+    const fastCached = getCachedAnswer(fastKey);
+    if (fastCached) {
+      const fastStream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(
+            new TextEncoder().encode(
+              `data: ${JSON.stringify({ type: 'done', cached: true, ttftMs: 1, durationMs: 1, ...fastCached })}\n\n`
+            )
+          );
+          controller.close();
+        },
+      });
+      return new Response(fastStream, {
+        headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' },
+      });
+    }
+  }
+
   const auth = await getAuthContext(req).catch(() => null);
   if (pdfOnly && !auth?.user?.id) {
     return Response.json({ error: 'Authentication required to query your uploaded PDFs.' }, { status: 401 });
@@ -377,7 +403,7 @@ Ensure marks[] sums EXACTLY to ${targetMarks} and end with "Total = ${targetMark
             } catch (gemErr) {
               console.warn(`[Stream] Gemini ${m} failed:`, (gemErr as Error)?.message);
               rawText = '';
-              await new Promise((r) => setTimeout(r, 900));
+              await new Promise((r) => setTimeout(r, 150));
             }
           }
         }
